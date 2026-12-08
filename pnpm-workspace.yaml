@@ -3,6 +3,10 @@ packages:
   - backend
   - shared
 
+allowBuilds:
+  esbuild: true
+  '@google/genai': false
+
 overrides:
   axios@>=1.0.0 <1.18.0: '>=1.18.0'
   axios@>=1.13.0 <1.18.0: '>=1.18.0'
