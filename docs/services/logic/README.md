@@ -89,7 +89,7 @@ Accurate spatial calculations are critical for Nigerian supply chains, where str
 | **`google-routing.adapter.ts`** | Returns turn-by-turn routes, corridor classifications, and polyline coordinates. | Heavy vehicle routing profiles, road quality friction multipliers. |
 | **`google-isoline.adapter.ts`** | Calculates facility catchment radii (e.g., 2-hour or 4-hour transit zones). | Isochrone approximations with speed-decay heuristics. |
 
-All adapters utilize `google-retry.ts` to implement exponential backoff with jitter on network timeouts or transient Google API rate limits.
+All adapters use `google-retry.ts` to implement exponential backoff with jitter on network timeouts or transient Google API rate limits.
 
 ---
 

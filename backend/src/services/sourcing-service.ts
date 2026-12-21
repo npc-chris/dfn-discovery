@@ -13,7 +13,7 @@ import {
   getRecommendationsForJob,
   getFactoriesByIds,
   awardQuoteTransaction,
-  listJobsByOrg,
+  listAllJobsForMetrics,
 } from '../db/queries';
 import { recordActivity } from './activity-service';
 
@@ -73,13 +73,16 @@ const STAGE_ORDER = ['draft', 'source', 'commit', 'build', 'accept'];
 export async function getProjectSourcingMetrics(
   projectId?: string | null,
   orgId: string = 'unknown',
+  options?: { jobId?: string | null },
 ): Promise<ProjectSourcingMetrics> {
   const project = projectId ? await getProjectById(projectId, orgId) : null;
-  const jobsList = await listJobsByOrg(orgId, { ...(projectId ? { projectId } : {}), limit: 100 });
-  const projectJobs = jobsList.data;
+  const projectJobs = await listAllJobsForMetrics(orgId, {
+    ...(projectId ? { projectId } : {}),
+    ...(!projectId && options?.jobId ? { jobId: options.jobId } : {}),
+  });
 
-  // Derive highest/dominant procurement stage
-  let maxStageIdx = 1; // Default to 'source' (stage 2 of 5, index 1)
+  // Derive dominant procurement stage (starts at 'draft' index 0)
+  let maxStageIdx = 0;
   for (const job of projectJobs) {
     const stageStr = (job.procurement_stage || 'draft').toLowerCase();
     const idx = STAGE_ORDER.indexOf(stageStr);
@@ -88,52 +91,81 @@ export async function getProjectSourcingMetrics(
     }
   }
 
-  const stageName = STAGE_ORDER[maxStageIdx] || 'source';
-  const displayStatus = stageName.charAt(0).toUpperCase() + stageName.slice(1);
+  const stageName = STAGE_ORDER[maxStageIdx] || 'draft';
+  const displayStatus =
+    projectJobs.length === 0 && !project
+      ? 'No Active Project'
+      : stageName.charAt(0).toUpperCase() + stageName.slice(1);
 
-  // Fetch all quotes for jobs in this project
+  // Fetch all quotes for jobs in this scope
   const jobIds = projectJobs.map((j) => j.id);
   const allQuotes = await getQuotesForJobs(jobIds, orgId);
-
-  // Quote coverage computation
-  const targetInvitedCount = Math.max(projectJobs.length * 5, 5); // Target 5 quotes per RFQ
-  const receivedQuotesCount = allQuotes.length;
-  const coveragePct = Math.min(
-    100,
-    Math.round((receivedQuotesCount / Math.max(1, targetInvitedCount)) * 100),
+  const activeQuotes = allQuotes.filter(
+    (q) => q.status !== 'rejected' && q.status !== 'expired',
   );
+  const awardedQuotes = activeQuotes.filter((q) => q.status === 'awarded');
 
-  // Best landed cost computation
-  const targetCeilingNgn = project?.budget_ceiling_ngn || 15000000;
+  // Quote coverage computation (count unique supplier bids per job, target 5 per RFQ)
+  const targetInvitedCount = projectJobs.length > 0 ? projectJobs.length * 5 : 0;
+  const distinctBids = new Set(
+    allQuotes.filter((q) => q.status !== 'expired').map((q) => `${q.job_id}:${q.factory_id}`),
+  );
+  const receivedQuotesCount = distinctBids.size;
+  const coveragePct =
+    targetInvitedCount > 0
+      ? Math.min(100, Math.round((receivedQuotesCount / targetInvitedCount) * 100))
+      : 0;
+
+  // Best landed cost computation (prefer awarded quote, else lowest active bid)
+  const summedJobCeilings = projectJobs.reduce((sum, j) => sum + (j.target_ceiling_ngn || 0), 0);
+  const targetCeilingNgn =
+    project?.budget_ceiling_ngn || (summedJobCeilings > 0 ? summedJobCeilings : 15000000);
   let bestLandedCostNgn = 0;
-  let leadSupplierName = 'Awaiting Bids';
+  let leadSupplierName = 'Awaiting bids';
 
-  if (allQuotes.length > 0) {
-    // Find quote with lowest total price
-    const sortedByPrice = [...allQuotes].sort((a, b) => a.total_price_ngn - b.total_price_ngn);
+  const costPool = awardedQuotes.length > 0 ? awardedQuotes : activeQuotes;
+  if (costPool.length > 0) {
+    const sortedByPrice = [...costPool].sort((a, b) => a.total_price_ngn - b.total_price_ngn);
     const bestQuote = sortedByPrice[0];
     bestLandedCostNgn = bestQuote.total_price_ngn;
 
-    // Fetch factory name
     const factories = await getFactoriesByIds([bestQuote.factory_id], orgId);
-    if (factories[0]?.factory_name) {
-      leadSupplierName = factories[0].factory_name;
-    }
+    leadSupplierName = factories[0]?.factory_name || `Factory ${bestQuote.factory_id.slice(0, 6)}`;
   }
 
   const varianceNgn = bestLandedCostNgn > 0 ? bestLandedCostNgn - targetCeilingNgn : 0;
 
   // Target delivery calculation
-  const minLeadDays = allQuotes.length > 0
-    ? Math.min(...allQuotes.map((q) => q.lead_time_days))
-    : 7;
+  const deliveryPool = awardedQuotes.length > 0 ? awardedQuotes : activeQuotes;
+  const minLeadDays =
+    deliveryPool.length > 0 ? Math.min(...deliveryPool.map((q) => q.lead_time_days)) : 0;
 
   const targetDate = project?.target_delivery_date
     ? new Date(project.target_delivery_date).toISOString()
-    : new Date(Date.now() + minLeadDays * 24 * 60 * 60 * 1000).toISOString();
+    : minLeadDays > 0
+      ? new Date(Date.now() + minLeadDays * 24 * 60 * 60 * 1000).toISOString()
+      : '';
 
-  // Action needed items
+  let deliveryStatus: 'on_schedule' | 'at_risk' | 'delayed' = 'on_schedule';
+  if (project?.target_delivery_date && minLeadDays > 0) {
+    const expectedMs = Date.now() + minLeadDays * 24 * 60 * 60 * 1000;
+    const deadlineMs = new Date(project.target_delivery_date).getTime();
+    if (expectedMs > deadlineMs) {
+      deliveryStatus = 'delayed';
+    } else if (deadlineMs - expectedMs < 2 * 24 * 60 * 60 * 1000) {
+      deliveryStatus = 'at_risk';
+    }
+  } else if (projectJobs.some((j) => j.status.endsWith('_failed'))) {
+    deliveryStatus = 'at_risk';
+  }
+
+  // Action needed items (real operational blockers across quotes, jobs, and budget)
   const submittedQuotes = allQuotes.filter((q) => q.status === 'submitted');
+  const failedJobs = projectJobs.filter((j) => j.status.endsWith('_failed'));
+  const aeTriageJobs = projectJobs.filter(
+    (j) => (j.metadata as Record<string, unknown> | null)?.triage_queue === 'applications_engineering',
+  );
+  const draftJobs = projectJobs.filter((j) => j.status === 'draft');
   const actionItems: { id: string; type: string; description: string }[] = [];
 
   if (submittedQuotes.length > 0) {
@@ -144,9 +176,41 @@ export async function getProjectSourcingMetrics(
     });
   }
 
+  if (failedJobs.length > 0) {
+    actionItems.push({
+      id: 'act-failed-jobs',
+      type: 'job_failed',
+      description: `${failedJobs.length} RFQ${failedJobs.length > 1 ? 's' : ''} failed intake or scoring`,
+    });
+  }
+
+  if (aeTriageJobs.length > 0) {
+    actionItems.push({
+      id: 'act-ae-triage',
+      type: 'ae_triage',
+      description: `${aeTriageJobs.length} RFQ${aeTriageJobs.length > 1 ? 's' : ''} queued for Applications Engineering`,
+    });
+  }
+
+  if (varianceNgn > 0) {
+    actionItems.push({
+      id: 'act-over-budget',
+      type: 'budget_overrun',
+      description: `Best bid exceeds ceiling by ₦${Math.round(varianceNgn).toLocaleString()}`,
+    });
+  }
+
+  if (draftJobs.length > 0) {
+    actionItems.push({
+      id: 'act-draft-jobs',
+      type: 'draft_pending',
+      description: `${draftJobs.length} draft RFQ${draftJobs.length > 1 ? 's' : ''} ready to submit`,
+    });
+  }
+
   return {
     projectStatus: displayStatus,
-    currentStageIndex: maxStageIdx + 1, // 1-indexed (e.g. 2 of 5 for Source)
+    currentStageIndex: projectJobs.length === 0 && !project ? 0 : maxStageIdx + 1,
     totalStages: 5,
     quoteCoverage: {
       percentage: coveragePct,
@@ -162,7 +226,7 @@ export async function getProjectSourcingMetrics(
     targetDelivery: {
       leadDays: minLeadDays,
       targetDate,
-      status: 'on_schedule',
+      status: deliveryStatus,
     },
     actionNeededCount: actionItems.length,
     actionItems,

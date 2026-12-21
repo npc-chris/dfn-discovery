@@ -106,19 +106,30 @@ export const recommendations = pgTable('recommendations', {
   }
 });
 
-// Attachments table
+// Attachments table (supports pre-job staged intake via draft_session_id + per-file access control)
 export const attachments = pgTable('attachments', {
   id: uuid('id').primaryKey().defaultRandom(),
-  job_id: uuid('job_id').notNull().references(() => jobs.id),
+  job_id: uuid('job_id').references(() => jobs.id),
+  draft_session_id: text('draft_session_id'),
   org_id: text('org_id').notNull(),
+  owner_user_id: text('owner_user_id'),
   filename: text('filename').notNull(),
   mime_type: text('mime_type').notNull(),
   size_bytes: integer('size_bytes').notNull(),
   source_type: text('source_type').notNull(),
+  file_role: text('file_role').notNull().default('unknown'), // 3d_model | drawing | bom | specification | archive | supporting_doc | unknown
+  access_level: text('access_level').notNull().default('organization'), // private | organization | restricted | shared
+  version_tag: text('version_tag').default('v1.0'),
+  parse_status: text('parse_status').notNull().default('processing'), // processing | ready | failed | conflict
+  status_text: text('status_text').notNull().default('Reading'), // Reading | Ready | Try again | Try again later
+  classification_source: text('classification_source'), // deterministic | ai | manual
+  classification_confidence: integer('classification_confidence'),
+  extracted_metadata: jsonb('extracted_metadata'),
   uploaded_at: timestamp('uploaded_at').notNull().defaultNow(),
 }, (table) => {
   return {
-    orgIdIdx: index('attachments_org_id_idx').on(table.org_id)
+    orgIdIdx: index('attachments_org_id_idx').on(table.org_id),
+    draftSessionIdx: index('attachments_draft_session_idx').on(table.draft_session_id),
   }
 });
 

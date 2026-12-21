@@ -33,4 +33,3 @@ Remaining non-test work (post-freeze) that must be addressed in later phases or 
 - Add robust error handling, retries, timeouts, and observability (metrics/traces).
 
 Frozen-by: GitHub Copilot (code contributions recorded in repository)
-

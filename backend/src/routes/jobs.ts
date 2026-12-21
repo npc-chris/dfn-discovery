@@ -230,18 +230,20 @@ router.get('/:jobId/activities', async (req, res, next) => {
   }
 });
 
-// Get sourcing metrics for a specific job
+// Get sourcing metrics for a specific job (or project if job not found)
 router.get('/:jobId/sourcing-metrics', async (req, res, next) => {
   try {
     const auth = res.locals.auth;
     const orgId = auth?.orgId || 'unknown';
-    const job = await jobIntake.getJob(req.params.jobId);
+    const job = await jobIntake.getJob(req.params.jobId, orgId);
     if (!job) {
       const metrics = await getProjectSourcingMetrics(req.params.jobId, orgId);
       res.json(metrics);
       return;
     }
-    const metrics = await getProjectSourcingMetrics(job.project_id || job.id, orgId);
+    const metrics = job.project_id
+      ? await getProjectSourcingMetrics(job.project_id, orgId)
+      : await getProjectSourcingMetrics(undefined, orgId, { jobId: job.id });
     res.json(metrics);
     return;
   } catch (error) {

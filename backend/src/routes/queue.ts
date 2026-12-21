@@ -72,7 +72,7 @@ router.get('/job/:jobId/progress', async (req: Request, res: Response, next: Nex
     const getProgress = async () => {
       const queueJobs = await getJobQueueStatus(jobId);
       if (queueJobs.length === 0) {
-        return res.status(404).json({ error: 'No queue jobs found for this job' });
+        return null;
       }
 
       // Calculate progress
@@ -123,11 +123,18 @@ router.get('/job/:jobId/progress', async (req: Request, res: Response, next: Nex
 
     // If no wait requested, return immediately
     if (waitMs <= 0) {
-      return res.json(await getProgress());
+      const progress = await getProgress();
+      if (!progress) {
+        return res.status(404).json({ error: 'No queue jobs found for this job' });
+      }
+      return res.json(progress);
     }
 
     // Long-polling: check progress, wait for change, or timeout
     const startStatus = await getProgress();
+    if (!startStatus) {
+      return res.status(404).json({ error: 'No queue jobs found for this job' });
+    }
     const startTime = Date.now();
 
     // Poll for changes every 500ms until wait timeout

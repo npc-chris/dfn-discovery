@@ -446,7 +446,6 @@ export async function processQueueJob(queueJobId: string): Promise<QueueJob> {
     }
   }
 
-  // Return updated job
   const updated = await getQueueJobStatus(queueJobId);
   if (!updated) {
     throw new Error(`Queue job disappeared after processing: ${queueJobId}`);

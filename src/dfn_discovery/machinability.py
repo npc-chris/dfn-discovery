@@ -90,7 +90,7 @@ def calculate_spindle_requirements(
 ) -> SpindleDemand:
     """Calculate spindle speed, MRR, cutting power, and torque.
     
-    Actively utilizes diameter_mm, yield_strength_mpa, and machinability_index.
+    Actively uses diameter_mm, yield_strength_mpa, and machinability_index.
     """
     spindle_speed_rpm = calculate_spindle_speed(diameter_mm, cutting_speed_m_min)
     

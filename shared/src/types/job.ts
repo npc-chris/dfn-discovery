@@ -148,6 +148,8 @@ export interface Job {
   requirements?: Record<string, unknown> | null;
   attachments: Attachment[];
   status: JobStatus | JobStatusType;
+  procurement_stage?: 'draft' | 'source' | 'commit' | 'build' | 'accept' | string;
+  target_ceiling_ngn?: number | null;
   version: number;
   created_at: Date | string;
   updated_at: Date | string;

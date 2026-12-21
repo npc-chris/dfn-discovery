@@ -7,7 +7,7 @@ DFN Discovery decouples long-running, resource-intensive, and third-party API ta
 ## 1. Queue Architecture & State Machine
 
 The queue manages task execution with dual persistence support:
-- **Redis Backend**: Utilized in production environments to enable distributed worker pools, persistent retry queues, and atomic concurrency limits.
+- **Redis Backend**: Used in production environments to enable distributed worker pools, persistent retry queues, and atomic concurrency limits.
 - **In-Memory Fallback**: Automatically used in development and test environments when `REDIS_URL` is absent or unreachable.
 
 ```mermaid

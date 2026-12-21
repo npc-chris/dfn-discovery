@@ -241,7 +241,7 @@ erDiagram
 
 ## 5. Standards in the Discovery Scoring Engine
 
-Discovery's Core Intelligence utilizes standard compliance in a two-stage evaluation:
+Discovery's Core Intelligence uses standard compliance in a two-stage evaluation:
 
 1. **Hard Gating (Feasibility Gate)**:
    - If a job specifies a mandatory standard (e.g., `API 5L Grade X52` or `ASME Section VIII Div 1`), any candidate factory lacking verified capability or holding expired certifications is either disqualified or flagged with a severe feasibility warning.
