@@ -94,6 +94,7 @@ const NIGERIA_LGA_COORDINATES: Record<string, LatLng> = {
   // Ogun LGAs
   'abeokuta south': { lat: 7.1557, lng: 3.3458 },
   'ado-odo/ota': { lat: 6.6833, lng: 3.2333 },
+  'ota': { lat: 6.6833, lng: 3.2333 },
   'sagamu': { lat: 6.8333, lng: 3.6500 },
 };
 

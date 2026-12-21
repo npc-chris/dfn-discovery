@@ -57,6 +57,19 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+// Get overall organization sourcing metrics (powers the 5 KPI cards when no specific project is selected)
+// NOTE: Must be registered before /:projectId so "metrics" is not captured as :projectId
+router.get('/metrics', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const auth = res.locals.auth;
+    const orgId = auth?.orgId || 'unknown';
+    const metrics = await getProjectSourcingMetrics(undefined, orgId);
+    res.json(metrics);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Get a project by ID
 router.get('/:projectId', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -69,18 +82,6 @@ router.get('/:projectId', async (req: Request, res: Response, next: NextFunction
     }
 
     res.json(project);
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Get overall organization sourcing metrics (powers the 5 KPI cards when no specific project is selected)
-router.get('/metrics', async (_req: Request, res: Response, next: NextFunction) => {
-  try {
-    const auth = res.locals.auth;
-    const orgId = auth?.orgId || 'unknown';
-    const metrics = await getProjectSourcingMetrics(undefined, orgId);
-    res.json(metrics);
   } catch (error) {
     next(error);
   }

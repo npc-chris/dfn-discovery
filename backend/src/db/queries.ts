@@ -16,6 +16,12 @@ import {
 } from './schema';
 
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string | undefined | null): value is string {
+  return typeof value === 'string' && UUID_RE.test(value.trim());
+}
+
 // ---------------------------------------------------------------------------
 // Projects
 // ---------------------------------------------------------------------------
@@ -47,6 +53,7 @@ export async function createProject(data: {
 }
 
 export async function getProjectById(projectId: string, orgId: string) {
+  if (!isValidUuid(projectId)) return null;
   const [project] = await db
     .select()
     .from(projects)
@@ -82,12 +89,109 @@ export async function updateProject(
 // ---------------------------------------------------------------------------
 
 export async function getJobById(jobId: string, orgId: string) {
+  if (!isValidUuid(jobId)) return null;
   const [job] = await db
     .select()
     .from(jobs)
     .where(and(eq(jobs.id, jobId as any), eq(jobs.org_id, orgId)))
     .limit(1);
   return job ?? null;
+}
+
+export async function listAllJobsForMetrics(
+  orgId: string,
+  options?: { projectId?: string; jobId?: string },
+) {
+  const conditions = [eq(jobs.org_id, orgId)];
+  if (options?.projectId) {
+    if (!isValidUuid(options.projectId)) return [];
+    conditions.push(eq(jobs.project_id, options.projectId as any));
+  }
+  if (options?.jobId) {
+    if (!isValidUuid(options.jobId)) return [];
+    conditions.push(eq(jobs.id, options.jobId as any));
+  }
+  return db
+    .select()
+    .from(jobs)
+    .where(and(...conditions))
+    .orderBy(desc(jobs.created_at));
+}
+
+export async function searchPlatformEntities(
+  orgId: string,
+  query: string,
+  options?: {
+    types?: Set<'jobs' | 'projects' | 'factories' | 'standards'>;
+    limit?: number;
+  },
+) {
+  const term = `%${query.trim()}%`;
+  const limit = Math.min(20, Math.max(1, options?.limit ?? 5));
+  const types = options?.types ?? new Set(['jobs', 'projects', 'factories', 'standards']);
+
+  const [matchedJobs, matchedProjects, matchedFactories, matchedStandards] = await Promise.all([
+    types.has('jobs')
+      ? db
+          .select()
+          .from(jobs)
+          .where(
+            and(
+              eq(jobs.org_id, orgId),
+              or(
+                ilike(jobs.rfq_code, term),
+                ilike(jobs.product_name, term),
+                ilike(jobs.company_name, term),
+                ilike(jobs.process_type, term),
+                ilike(jobs.material_type, term),
+              ),
+            ),
+          )
+          .orderBy(desc(jobs.updated_at))
+          .limit(limit)
+      : Promise.resolve([]),
+    types.has('projects')
+      ? db
+          .select()
+          .from(projects)
+          .where(
+            and(
+              eq(projects.org_id, orgId),
+              or(ilike(projects.title, term), ilike(projects.description, term)),
+            ),
+          )
+          .orderBy(desc(projects.updated_at))
+          .limit(limit)
+      : Promise.resolve([]),
+    types.has('factories')
+      ? db
+          .select()
+          .from(factories)
+          .where(
+            and(
+              eq(factories.org_id, orgId),
+              eq(factories.active, true),
+              or(
+                ilike(factories.factory_name, term),
+                ilike(factories.capacity_band, term),
+                sql`${factories.capabilities}::text ILIKE ${term}`,
+                sql`${factories.materials}::text ILIKE ${term}`,
+              ),
+            ),
+          )
+          .limit(limit)
+      : Promise.resolve([]),
+    types.has('standards')
+      ? searchStandardsCatalog({ q: query.trim(), limit }).then((r) => r.data)
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    jobs: matchedJobs,
+    projects: matchedProjects,
+    factories: matchedFactories,
+    standards: matchedStandards,
+  };
 }
 
 export async function listJobsByOrg(
@@ -103,6 +207,11 @@ export async function listJobsByOrg(
   const conditions = [eq(jobs.org_id, orgId)];
 
   if (options?.projectId) {
+    if (!isValidUuid(options.projectId)) {
+      const page = Math.max(1, options?.page ?? 1);
+      const limit = Math.min(100, Math.max(1, options?.limit ?? 20));
+      return { data: [], total: 0, page, limit, totalPages: 1 };
+    }
     conditions.push(eq(jobs.project_id, options.projectId as any));
   }
 
@@ -194,6 +303,7 @@ export async function getAllActiveFactories(orgId: string): Promise<Factory[]> {
 // ---------------------------------------------------------------------------
 
 export async function getRecommendationsForJob(jobId: string, orgId: string) {
+  if (!isValidUuid(jobId)) return [];
   return db
     .select()
     .from(recommendations)
@@ -275,6 +385,7 @@ export async function createQuote(data: {
 }
 
 export async function getQuoteById(quoteId: string, orgId: string) {
+  if (!isValidUuid(quoteId)) return null;
   const [quote] = await db
     .select()
     .from(quotes)
@@ -284,6 +395,7 @@ export async function getQuoteById(quoteId: string, orgId: string) {
 }
 
 export async function getQuotesForJob(jobId: string, orgId: string) {
+  if (!isValidUuid(jobId)) return [];
   return db
     .select()
     .from(quotes)
@@ -292,11 +404,12 @@ export async function getQuotesForJob(jobId: string, orgId: string) {
 }
 
 export async function getQuotesForJobs(jobIds: string[], orgId: string) {
-  if (jobIds.length === 0) return [];
+  const validIds = jobIds.filter((id) => isValidUuid(id));
+  if (validIds.length === 0) return [];
   return db
     .select()
     .from(quotes)
-    .where(and(inArray(quotes.job_id, jobIds as any), eq(quotes.org_id, orgId)))
+    .where(and(inArray(quotes.job_id, validIds as any), eq(quotes.org_id, orgId)))
     .orderBy(quotes.unit_price_ngn);
 }
 
@@ -381,10 +494,12 @@ export async function listActivities(
   const conditions = [eq(project_activities.org_id, orgId)];
 
   if (options?.projectId) {
+    if (!isValidUuid(options.projectId)) return [];
     conditions.push(eq(project_activities.project_id, options.projectId as any));
   }
 
   if (options?.jobId) {
+    if (!isValidUuid(options.jobId)) return [];
     conditions.push(eq(project_activities.job_id, options.jobId as any));
   }
 

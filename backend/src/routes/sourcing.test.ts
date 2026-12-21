@@ -5,6 +5,7 @@ import { projects, jobs, factories, quotes } from '../db/schema';
 import jobsRouter from './jobs';
 import projectsRouter from './projects';
 import quotesRouter from './quotes';
+import searchRouter from './search';
 
 // Helper to make test HTTP calls against Express routers in-memory
 async function mockRequest(
@@ -57,6 +58,7 @@ describe('Sourcing & Procurement API Endpoints', () => {
     app.use('/api/v1/jobs', jobsRouter);
     app.use('/api/v1/projects', projectsRouter);
     app.use('/api/v1/quotes', quotesRouter);
+    app.use('/api/v1/search', searchRouter);
 
     // 1. Seed project
     const [project] = await db
@@ -170,5 +172,49 @@ describe('Sourcing & Procurement API Endpoints', () => {
     expect(actRes.status).toBe(200);
     expect(actRes.body.activities.length).toBeGreaterThan(0);
     expect(actRes.body.activities[0].title).toBe('Quote Awarded');
+  });
+
+  it('GET /api/v1/projects/metrics should not be shadowed by /:projectId', async () => {
+    const res = await mockRequest(app, 'GET', '/api/v1/projects/metrics');
+    expect(res.status).toBe(200);
+    expect(res.body.totalStages).toBe(5);
+    expect(typeof res.body.projectStatus).toBe('string');
+  });
+
+  it('GET /api/v1/jobs/:jobId/sourcing-metrics should compute KPIs for standalone RFQs without project_id', async () => {
+    const [standaloneJob] = await db
+      .insert(jobs)
+      .values({
+        org_id: testOrgId,
+        created_by: 'user-routes-1',
+        project_id: null,
+        rfq_code: 'RFQ-STANDALONE-01',
+        company_name: 'Solo Hardware Ltd',
+        product_name: 'Impeller Shaft',
+        process_type: 'cnc_turning',
+        material_type: 'stainless_304',
+        volume_band: 'low',
+        location: { state: 'Lagos' },
+        status: 'draft',
+        procurement_stage: 'draft',
+        target_ceiling_ngn: 4500000,
+      })
+      .returning();
+
+    const res = await mockRequest(app, 'GET', `/api/v1/jobs/${standaloneJob.id}/sourcing-metrics`);
+    expect(res.status).toBe(200);
+    expect(res.body.projectStatus).toBe('Draft');
+    expect(res.body.currentStageIndex).toBe(1);
+    expect(res.body.bestLandedCost.targetCeilingNgn).toBe(4500000);
+    expect(res.body.targetDelivery.leadDays).toBe(0);
+    expect(res.body.actionItems.some((a: any) => a.type === 'draft_pending')).toBe(true);
+  });
+
+  it('GET /api/v1/search should return grouped jobs, projects, and factories', async () => {
+    const res = await mockRequest(app, 'GET', '/api/v1/search?q=Gearbox');
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBeGreaterThan(0);
+    expect(res.body.results.jobs.some((j: any) => j.id === jobId)).toBe(true);
+    expect(res.body.results.projects.some((p: any) => p.id === projectId)).toBe(true);
   });
 });

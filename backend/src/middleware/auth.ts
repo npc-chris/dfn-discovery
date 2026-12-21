@@ -101,4 +101,3 @@ export const requireAdmin = (_req: Request, res: Response, next: NextFunction) =
   }
   next();
 };
-

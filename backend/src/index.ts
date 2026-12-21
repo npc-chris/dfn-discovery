@@ -21,6 +21,8 @@ import batchRouter from './routes/batch';
 import webhooksRouter from './routes/webhooks';
 import analyticsApp from './routes/analytics';
 import aeWorkbenchRouter from './routes/ae-workbench';
+import searchRouter from './routes/search';
+import intakeRouter from './routes/intake';
 
 const app = express();
 const portValue = process.env.PORT;
@@ -105,6 +107,8 @@ app.use('/api/v1/queue', queueRouter);
 app.use('/api/v1/batch', batchRouter);
 app.use('/api/v1/analytics', analyticsApp);
 app.use('/api/v1/ae-workbench', aeWorkbenchRouter);
+app.use('/api/v1/search', searchRouter);
+app.use('/api/v1/intake', intakeRouter);
 
 // ---------------------------------------------------------------------------
 // Root aliases for backward compatibility
@@ -121,6 +125,8 @@ app.use('/recommendations', recommendationsRouter);
 app.use('/queue', queueRouter);
 app.use('/batch', batchRouter);
 app.use('/ae-workbench', aeWorkbenchRouter);
+app.use('/search', searchRouter);
+app.use('/intake', intakeRouter);
 
 
 // Error handler (must be last)

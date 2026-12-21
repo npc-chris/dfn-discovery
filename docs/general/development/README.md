@@ -101,7 +101,7 @@ export default router;
 
 ## 3. Database Workflows with Drizzle ORM
 
-The backend utilizes **Drizzle ORM** with `pg` connection pooling.
+The backend uses **Drizzle ORM** with `pg` connection pooling.
 
 ### Adding Schema Changes
 

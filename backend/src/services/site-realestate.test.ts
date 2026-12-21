@@ -151,7 +151,7 @@ describe('SiteRealEstate Service', () => {
 
   describe('checkFacilityAvailability', () => {
     it('rejects if lead time is too short', async () => {
-      // Mock generateSiteBrief utilizing vi
+      // Mock generateSiteBrief using vi
       vi.spyOn(service, 'generateSiteBrief').mockResolvedValue({
         capacity_utilization_percent: 50 // 50% available
       } as SiteBrief);
