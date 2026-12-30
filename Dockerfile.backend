@@ -21,14 +21,14 @@ ENV NODE_ENV=production
 ENV PORT=4001
 
 WORKDIR /app
-COPY --from=build /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=build /app/package.json /app/pnpm-workspace.yaml /app/tsconfig.json ./
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/shared/package.json ./shared/package.json
-COPY --from=build /app/shared/dist ./shared/dist
-COPY --from=build /app/backend/package.json ./backend/package.json
+COPY --from=build /app/shared ./shared
+COPY --from=build /app/backend/package.json /app/backend/tsconfig.json ./backend/
 COPY --from=build /app/backend/node_modules ./backend/node_modules
+COPY --from=build /app/backend/src ./backend/src
 COPY --from=build /app/backend/dist ./backend/dist
 
 USER node
 EXPOSE 4001
-CMD ["node", "backend/dist/index.js"]
+CMD ["./backend/node_modules/.bin/tsx", "backend/src/index.ts"]
