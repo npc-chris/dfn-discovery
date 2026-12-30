@@ -6,28 +6,44 @@ on:
   pull_request:
     branches: [ main, master ]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
+    name: Build, Type Check & Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          version: 12
+          version: 10
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'pnpm'
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
       - name: Build shared package
         run: pnpm --filter @dfn/shared build
-      - name: Run backend adapter tests
-        working-directory: backend
-        run: pnpm run test:adapters
-      - name: Run backend core tests
-        working-directory: backend
-        run: pnpm run test:core
+
       - name: Type check
         run: pnpm run type-check
+
+      - name: Build backend
+        run: pnpm --filter @dfn/backend build
+
+      - name: Run backend test suite
+        working-directory: backend
+        run: |
+          pnpm run test
+          pnpm run test:adapters
+          pnpm run test:core

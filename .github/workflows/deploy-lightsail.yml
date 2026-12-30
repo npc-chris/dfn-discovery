@@ -1,0 +1,66 @@
+name: Deploy Backend to AWS Lightsail
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend/**'
+      - 'shared/**'
+      - 'Dockerfile.backend'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-lightsail-dfn-discovery
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy dfn-discovery to Lightsail
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Lightsail SSH secret
+        id: check-secret
+        env:
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+        run: |
+          if [ -z "$LIGHTSAIL_SSH_KEY" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::LIGHTSAIL_SSH_KEY secret is not configured yet. Add it in Repository Settings -> Secrets and variables -> Actions to enable automatic Lightsail deploys."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Archive, upload, rebuild, and restart dfn-discovery
+        if: steps.check-secret.outputs.ready == 'true'
+        env:
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST || vars.LIGHTSAIL_HOST || '52.51.235.106' }}
+          LIGHTSAIL_USER: ${{ vars.LIGHTSAIL_USER || 'ubuntu' }}
+        run: |
+          set -euo pipefail
+          install -m 600 /dev/null /tmp/lightsail.pem
+          printf '%s\n' "$LIGHTSAIL_SSH_KEY" > /tmp/lightsail.pem
+
+          git archive --format=tar.gz -o /tmp/dfn-discovery-src.tar.gz HEAD
+          scp -i /tmp/lightsail.pem -o StrictHostKeyChecking=accept-new /tmp/dfn-discovery-src.tar.gz "${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}:/opt/dfn/"
+
+          ssh -i /tmp/lightsail.pem -o StrictHostKeyChecking=accept-new "${LIGHTSAIL_USER}@${LIGHTSAIL_HOST}" '
+            set -euo pipefail
+            rm -rf /opt/dfn/src/dfn-discovery
+            mkdir -p /opt/dfn/src/dfn-discovery
+            tar -xzf /opt/dfn/dfn-discovery-src.tar.gz -C /opt/dfn/src/dfn-discovery
+            rm -f /opt/dfn/dfn-discovery-src.tar.gz
+            cd /opt/dfn
+            docker compose --profile discovery build dfn-discovery
+            docker compose --profile discovery up -d dfn-discovery
+            sleep 8
+            docker exec dfn-caddy wget -qO- http://dfn-discovery:4001/health >/dev/null
+            docker image prune -f >/dev/null
+          '
+          rm -f /tmp/lightsail.pem /tmp/dfn-discovery-src.tar.gz
