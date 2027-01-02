@@ -49,7 +49,7 @@ function estimateFacilitySizeSqft(factory: Factory, assetCount: number): number 
 
 export class SiteRealEstate {
   /**
-   * Generate comprehensive facility brief for a factory.
+   * Generate full facility brief for a factory.
    *
    * Data sources:
    *   - UpKeep: asset inventory and open work-order count

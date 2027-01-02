@@ -1,8 +1,8 @@
-# DFN Sequence Diagrams (Comprehensive)
+# DFN Sequence Diagrams
 
 ## 1. End-to-End Job Submission & Recommendation Flow
 
-This diagram depicts the main product lifecycle, demonstrating how an incoming job is processed, how asynchronous extraction is queued, and how various context services—including Phase 4's Site & Real Estate records—fuel the final recommendation.
+This diagram depicts the main product lifecycle: how an incoming job is processed, how asynchronous extraction is queued, and how context services (including Phase 4's Site and Real Estate records) inform the final recommendation.
 
 ```mermaid
 sequenceDiagram

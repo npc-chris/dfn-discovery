@@ -1,7 +1,7 @@
 /**
  * Batch Coordination Service
  *
- * Orchestrates bulk requests, grouped calculations, and fan-out/fan-in batch processing.
+ * Coordinates bulk requests, grouped calculations, and fan-out/fan-in batch processing.
  */
 
 import { db } from '../db/client';

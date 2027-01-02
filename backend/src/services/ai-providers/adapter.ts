@@ -136,7 +136,7 @@ ${req.content}`;
   async explain(req: AIExplanationRequest): Promise<AIExplanationResponse> {
     return retryWithBackoff(async () => {
       const systemPrompt = `You are an expert analyst. Provide clear, detailed explanations with key points highlighted.
-Focus on actionable insights and evidence-based reasoning.`;
+Focus on concrete operational recommendations and evidence-based reasoning.`;
 
       const prompt = `${req.instructions || 'Explain this scenario:'}
 
@@ -279,7 +279,7 @@ ${req.content}`;
   async explain(req: AIExplanationRequest): Promise<AIExplanationResponse> {
     return retryWithBackoff(async () => {
       const systemPrompt = `You are an expert analyst. Provide clear, detailed explanations with key points highlighted.
-Focus on actionable insights and evidence-based reasoning.`;
+Focus on concrete operational recommendations and evidence-based reasoning.`;
 
       const prompt = `${req.instructions || 'Explain this scenario:'}
 
@@ -427,7 +427,7 @@ ${userPrompt}`,
   async explain(req: AIExplanationRequest): Promise<AIExplanationResponse> {
     return retryWithBackoff(async () => {
       const systemPrompt = `You are an expert analyst. Provide clear, detailed explanations with key points highlighted.
-Focus on actionable insights and evidence-based reasoning.`;
+Focus on concrete operational recommendations and evidence-based reasoning.`;
 
       const prompt = `${req.instructions || 'Explain this scenario:'}
 

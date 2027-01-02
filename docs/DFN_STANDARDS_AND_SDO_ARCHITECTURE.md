@@ -180,7 +180,7 @@ gantt
 
 ## 4. Database Schema for Standards & Cross-Referencing
 
-To enable seamless mapping between Nigerian NIS standards and their international ASTM/ISO counterparts, Discovery establishes the following normalized relational schema:
+To enable direct mapping between Nigerian NIS standards and their international ASTM/ISO counterparts, Discovery establishes the following normalized relational schema:
 
 ```mermaid
 erDiagram
@@ -246,6 +246,6 @@ Discovery's Core Intelligence uses standard compliance in a two-stage evaluation
 1. **Hard Gating (Feasibility Gate)**:
    - If a job specifies a mandatory standard (e.g., `API 5L Grade X52` or `ASME Section VIII Div 1`), any candidate factory lacking verified capability or holding expired certifications is either disqualified or flagged with a severe feasibility warning.
 2. **Confidence & Fit Multiplier**:
-   - Factories holding active, IAF-verified certifications (e.g., `ISO 9001:2015` verified via IAF CertSearch) receive an elevated `confidence_score` and `feasibility_score` boost over self-reported capabilities.
+   - Factories holding active, IAF-verified certifications (e.g., `ISO 9001:2015` verified via IAF CertSearch) receive a higher `confidence_score` and `feasibility_score` boost over self-reported capabilities.
 3. **Cross-Reference Substitution Engine**:
    - If a product specifies a European standard (`EN 10025-2 S275`), the cross-reference engine identifies equivalent materials available in the Nigerian market (`ASTM A36` or `NIS 102`), recalculating fit scores with clear engineering substitution caveats.

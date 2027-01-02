@@ -47,3 +47,8 @@ jobs:
           pnpm run test
           pnpm run test:adapters
           pnpm run test:core
+
+  anti-ai:
+    name: Anti-AI Enforcement Gate
+    uses: npc-chris/dfn-scrutiny/.github/workflows/anti-ai-gate.yml@master
+    secrets: inherit

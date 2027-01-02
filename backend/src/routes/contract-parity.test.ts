@@ -424,7 +424,7 @@ describe('Cross-Service Data Contract & OpenAPI 3.1 Parity [KAN-86]', () => {
       expect(result.classification).toBe('loose_commercial');
     });
 
-    it('adapts PrismReportManifest to extract comprehensive tolerance profile', () => {
+    it('adapts PrismReportManifest to extract full tolerance profile', () => {
       // Arrange
       const manifest = validManifest;
 

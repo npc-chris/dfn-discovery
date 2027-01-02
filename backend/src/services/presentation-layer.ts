@@ -2,7 +2,7 @@
  * Presentation Layer Service
  *
  * Formats recommendations and evidence for user-facing displays.
- * Transforms raw scoring data into compelling, actionable UI presentations.
+ * Converts scoring outputs into structured UI payloads.
  *
  * Responsibilities:
  * - Format scores and explanations for UI display
@@ -395,7 +395,7 @@ export class PresentationLayer {
     if (cs.capacityMatch < 50)
       risks.push(`Capacity may be insufficient for the required volume`);
     if (cs.geographyAndLogistics < 50)
-      risks.push(`Logistics complexity is elevated — border crossings or long haul likely`);
+      risks.push(`High logistics complexity: border crossings or long haul likely`);
     if (cs.marketAccess < 50)
       risks.push(`Limited market signals — insufficient data on factory's order history`);
     if (scoringResult.confidenceScore < 40)

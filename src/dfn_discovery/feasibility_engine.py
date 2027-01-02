@@ -1,7 +1,7 @@
 """DFN 48-Hour Feasibility Scorecard Diagnostic Engine.
 
 Aggregates part geometry, DIN ISO 2768 tolerance standards, certified alloy specs,
-machinability metrics, and cluster workshop routing into a comprehensive
+machinability metrics, and cluster workshop routing into a
 48-hour feasibility diagnostic scorecard.
 """
 
@@ -58,7 +58,7 @@ def generate_48hr_feasibility_scorecard(
     process_type: str = "subtractive_cnc",
     prism_report: Optional[Dict[str, Any]] = None,
 ) -> FeasibilityScorecard:
-    """Generate comprehensive 48-hour feasibility diagnostic scorecard.
+    """Generate 48-hour feasibility diagnostic scorecard.
     
     Actively references:
     - length_mm, width_mm, height_mm: for envelope and bed fit.

@@ -1,21 +1,14 @@
 /**
  * AI Analysis Workers Service
  *
- * Orchestrates extraction, summarization, and explanation tasks using AI providers.
- * Coordinates with adapter factory to support OpenAI, Anthropic, and Google models.
- *
- * Responsibilities:
- * - Route work to appropriate AI provider adapters
- * - Manage AI model selection
- * - Extract structured data from job attachments
- * - Summarize evidence and findings
- * - Generate explanations for recommendations
- * - Handle API rate limiting and retries
- * - Track token usage and costs
+ * Coordinates extraction, summarization, and explanation tasks using AI providers.
+ * Connects to the adapter factory for OpenAI, Anthropic, and Google models and
+ * applies deterministic engineering prose sanitization to all text outputs.
  */
 
 import { AIExtractionRequest, AIExtractionResponse, AISummarizationRequest, AISummarizationResponse, AIExplanationRequest, AIExplanationResponse, AIProvider, AIProviderConfig } from './ai-providers/types';
 import { createAIProviderAdapter, AIProviderAdapter } from './ai-providers/adapter';
+import { appendPositiveVoiceInstructions, sanitizeEngineeringProse } from './ai-prose-sanitizer';
 
 // Token usage tracking for cost optimization
 interface TokenUsage {
@@ -73,9 +66,15 @@ export class AIAnalysisWorkers {
    * @throws Error if summarization fails
    */
   async summarizeEvidence(request: AISummarizationRequest): Promise<AISummarizationResponse> {
-    const response = await this.adapter.summarize(request);
+    const response = await this.adapter.summarize({
+      ...request,
+      instructions: appendPositiveVoiceInstructions(request.instructions),
+    });
     this.trackTokenUsage(response.usage);
-    return response;
+    return {
+      ...response,
+      summary: sanitizeEngineeringProse(response.summary),
+    };
   }
 
   /**
@@ -87,9 +86,16 @@ export class AIAnalysisWorkers {
    * @throws Error if explanation generation fails
    */
   async explainRecommendation(request: AIExplanationRequest): Promise<AIExplanationResponse> {
-    const response = await this.adapter.explain(request);
+    const response = await this.adapter.explain({
+      ...request,
+      instructions: appendPositiveVoiceInstructions(request.instructions),
+    });
     this.trackTokenUsage(response.usage);
-    return response;
+    return {
+      ...response,
+      explanation: sanitizeEngineeringProse(response.explanation),
+      keyPoints: response.keyPoints.map((pt) => sanitizeEngineeringProse(pt)),
+    };
   }
 
   /**

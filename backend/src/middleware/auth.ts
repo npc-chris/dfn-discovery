@@ -70,7 +70,6 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     res.locals.auth = authContext;
     next();
   } catch (error: any) {
-    // Return 401 for all auth failures
     if (error instanceof AppError && error.statusCode === 401) {
       // Instrument auth failures
       const authHeader = req.headers.authorization;

@@ -626,7 +626,7 @@ export async function routeManufacturingDAG(
   });
 
   // 2. Select top candidate factory combinations
-  // Strategy: For each stage, pick the highest-scoring candidate factory (Best-in-Class Cluster Chain)
+  // Strategy: For each stage, pick the highest-scoring candidate factory (Top-Scoring Cluster Chain)
   // and construct alternative combinations (e.g. all-in-one single facility vs specialized cluster)
   const candidateChains: Array<{ assignedFactories: Factory[] }> = [];
 
